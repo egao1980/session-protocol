@@ -16,7 +16,9 @@
   (:use #:cl #:rove
         #:session-protocol
         #:middleware-protocol
-        #:middleware-protocol/clack
+        #:middleware-backend-clack
+        #:middleware-timing
+        #:middleware-headers
         #:session-protocol/middleware)
   (:import-from #:session-protocol/tests
                 ;; time and the world

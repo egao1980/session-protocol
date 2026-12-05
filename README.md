@@ -36,6 +36,7 @@ As middleware, with any other middleware-protocol mixins (S0b):
 
 ```lisp
 (asdf:load-system "session-protocol/middleware")
+(asdf:load-system "middleware-headers")
 
 (defun my-app (env)                            ; a Clack app
   (let ((session (stack-session:env-session env)))
@@ -44,7 +45,7 @@ As middleware, with any other middleware-protocol mixins (S0b):
 
 (stack-middleware-clack:clack-app
  (stack-middleware:make-handler
-  '(stack-middleware-clack:response-headers-handler
+  '(stack-middleware-headers:response-headers-handler
     stack-session-middleware:session-handler
     stack-middleware-clack:clack-handler)
   :session-manager *sessions*

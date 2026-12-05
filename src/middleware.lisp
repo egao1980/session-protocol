@@ -3,7 +3,7 @@
 ;;;;
 ;;;; System session-protocol/middleware, package SESSION-PROTOCOL/MIDDLEWARE
 ;;;; (nickname STACK-SESSION-MIDDLEWARE). It depends on session-protocol,
-;;;; middleware-protocol and middleware-protocol/clack; the core system
+;;;; middleware-protocol and middleware-backend-clack; the core system
 ;;;; session-protocol does not depend on middleware-protocol. BEGIN-SESSION
 ;;;; and FINISH-SESSION stay the transport-neutral core (manager.lisp); this
 ;;;; file binds them to middleware-protocol's two hooks for Clack requests.
@@ -112,7 +112,7 @@
 ;;;; middleware-*.lisp files) is the spec.
 
 (defpackage #:session-protocol/middleware
-  (:use #:cl #:session-protocol #:middleware-protocol #:middleware-protocol/clack)
+  (:use #:cl #:session-protocol #:middleware-protocol #:middleware-backend-clack)
   (:nicknames #:stack-session-middleware)
   (:documentation "Sessions as a middleware-protocol mixin (slice S0b).
 
