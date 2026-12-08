@@ -206,16 +206,69 @@ coded as octets) is a mismatch."
                 (map '(simple-array (unsigned-byte 8) (*)) #'char-code string)))
          (stack-secrets:constant-time-equal (codes requested) (codes id)))))
 
-;;; The decisions. Each is one pure function of id-free facts, so it can move
-;;; to logic-protocol as it stands (rules-and-logic: isolated, migratable).
+;;; The decisions. Each is a logic-protocol rule program over id-free facts
+;;; (rule rules-and-logic); the executors (BEGIN-SESSION, %COMMIT) apply the
+;;; answer. The programs are built once and only read with :ASSUME, so
+;;; threads share them without a lock.
+;;;
+;;; Load verdict, facts: (loaded) always, (same-id), (idle-over),
+;;; (absolute-over). Commit effects, facts: (commit) always, (loaded),
+;;; (ended), (expired), (rotated), (changed), (moved), (stale), (empty).
+
+(defparameter +load-verdict-rules+
+  '((rule (verdict :drop) :- (loaded) (not (same-id)))
+    (rule (over) :- (idle-over))
+    (rule (over) :- (absolute-over))
+    (rule (verdict :expire) :- (same-id) (over))
+    (rule (verdict :keep) :- (same-id) (not (over)))))
+
+(defparameter +commit-effect-rules+
+  '(;; Ended or expired: the session goes.
+    (rule (going) :- (ended))
+    (rule (going) :- (expired))
+    (rule (effect :end) :- (expired) (not (ended)))
+    (rule (effect :delete-loaded) :- (going) (loaded))
+    (rule (effect :expire-cookie) :- (going))
+    ;; Else it is written when a loaded one rotated, changed, moved or is
+    ;; stale, or a new one has data.
+    (rule (touched) :- (loaded) (rotated))
+    (rule (touched) :- (loaded) (changed))
+    (rule (touched) :- (loaded) (moved))
+    (rule (touched) :- (loaded) (stale))
+    (rule (touched) :- (commit) (not (loaded)) (not (empty)))
+    (rule (writes) :- (touched) (not (going)))
+    (rule (effect :delete-loaded) :- (writes) (loaded) (rotated))
+    (rule (effect :save) :- (writes))
+    (rule (effect :cookie) :- (writes))))
+
+(defparameter +commit-effect-order+ '(:end :delete-loaded :save :cookie :expire-cookie))
+
+(defvar *decision-programs* nil
+  "(load-verdict-program . commit-effects-program), built on first use.")
+
+(defun %decision-programs ()
+  ;; Two threads may both build them the first time: equal programs, one wins.
+  (or *decision-programs*
+      (setf *decision-programs*
+            (cons (stack-logic:make-program :rules +load-verdict-rules+)
+                  (stack-logic:make-program :rules +commit-effect-rules+)))))
+
+(defun %flag-facts (&rest names-and-flags)
+  "Facts (NAME) for each NAME whose flag is true."
+  (loop for (name flag) on names-and-flags by #'cddr
+        when flag collect (list name)))
 
 (defun %load-verdict (&key same-id idle-over absolute-over)
   "BEGIN-SESSION step 3, for a loaded session: :KEEP it, :DROP it (the record
 is left alone) or :EXPIRE it (dropped, and the record deleted). A mismatched
-id is dropped before any expiry is looked at."
-  (cond ((not same-id) :drop)
-        ((or idle-over absolute-over) :expire)
-        (t :keep)))
+id is dropped before any expiry is looked at. Second value: the proof."
+  (let* ((program (car (%decision-programs)))
+         (facts (list* '(loaded) (%flag-facts 'same-id same-id 'idle-over idle-over
+                                              'absolute-over absolute-over)))
+         (verdict (cdr (first (first (stack-logic:query program '(verdict ?v)
+                                                        :assume facts))))))
+    (values verdict
+            (stack-logic:explain program (list 'verdict verdict) :assume facts))))
 
 (defun %commit-effects (&key loaded ended expired rotated changed moved stale empty)
   "The commit's steps 2 to 5 as a list of effects, a subset of
@@ -224,17 +277,21 @@ id is dropped before any expiry is looked at."
   :SAVE           LAST-SEEN = now, then save under the current id
   :COOKIE         the session cookie, with the save's ttl
   :EXPIRE-COOKIE  the expiry cookie
-from booleans: LOADED (not new), ENDED, EXPIRED (ttl <= 0), ROTATED, CHANGED
-(an accessor ran), MOVED (the data text differs from the baseline), STALE
-(the refresh rule) and EMPTY (no data). NIL: no store call, no cookie."
-  (cond ((or ended expired)
-         (append (and expired (not ended) (list :end))
-                 (and loaded (list :delete-loaded))
-                 (list :expire-cookie)))
-        ((if loaded (or rotated changed moved stale) (not empty))
-         (append (and loaded rotated (list :delete-loaded))
-                 (list :save :cookie)))
-        (t '())))
+in that order, from booleans: LOADED (not new), ENDED, EXPIRED (ttl <= 0),
+ROTATED, CHANGED (an accessor ran), MOVED (the data text differs from the
+baseline), STALE (the refresh rule) and EMPTY (no data). NIL: no store call,
+no cookie. Second value: the facts' proofs, an alist effect → proof."
+  (let* ((program (cdr (%decision-programs)))
+         (facts (list* '(commit)
+                       (%flag-facts 'loaded loaded 'ended ended 'expired expired
+                                    'rotated rotated 'changed changed 'moved moved
+                                    'stale stale 'empty empty)))
+         (found (mapcar #'cdar (stack-logic:query program '(effect ?e) :assume facts)))
+         (effects (remove-if-not (lambda (e) (member e found)) +commit-effect-order+)))
+    (values effects
+            (mapcar (lambda (e)
+                      (cons e (stack-logic:explain program (list 'effect e) :assume facts)))
+                    effects))))
 
 ;;; The request phase
 
