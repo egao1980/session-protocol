@@ -57,6 +57,10 @@ As middleware, with any other middleware-protocol mixins (S0b):
 cl-repo test --system session-protocol         # S0 and S0b
 ```
 
+## Changes
+
+- 0.2.2: the load verdict and the commit effects are logic-protocol rule programs (Datalog), checked against the 0.2.1 decisions over every input (#2). New deps: `logic-protocol` + `logic-backend-datalog` 0.5.0.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
