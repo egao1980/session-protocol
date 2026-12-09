@@ -1,7 +1,7 @@
 (defsystem "session-protocol"
   :version "0.2.2"
   :description "Anonymous server-side sessions for Clack apps: a session model with JSON values, a store protocol over cache-protocol, ids from secrets-protocol, a cookie policy, and begin / finish phases for middleware"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ((:version "cache-protocol" "0.2.0")
                (:version "secrets-protocol" "0.1.3")
@@ -26,7 +26,7 @@
 (defsystem "session-protocol/middleware"
   :version "0.2.2"
   :description "session-protocol as a middleware-protocol mixin: SESSION-HANDLER begins a session in PREPARE-REQUEST and commits it in FINISH-RESPONSE for Clack requests, streamed responses included"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("session-protocol"
                (:version "middleware-protocol" "0.3.0")
