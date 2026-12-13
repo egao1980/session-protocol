@@ -127,14 +127,6 @@ CONTINUE restart is taken: the change is ignored."
   (cerror "Ignore the change." 'session-write-error :session session)
   nil)
 
-(defun %read-replacement ()
-  "Interactive arguments of a USE-VALUE restart: one value typed by the person
-at the debugger, read from *QUERY-IO* (not evaluated, *READ-EVAL* NIL). Never
-used on stored data."
-  (format *query-io* "~&Value to use instead (JSON data, read, not evaluated): ")
-  (force-output *query-io*)
-  (list (let ((*read-eval* nil)) (read *query-io*))))
-
 (defun session-value (session key &optional default)
   "(values value present-p) for KEY (a string) in SESSION's data, or
 (values DEFAULT NIL). See the file header."

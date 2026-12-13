@@ -13,6 +13,11 @@
 ;;;; │       USE-VALUE v   replace the value under KEY in the session's data
 ;;;; │                     with V (checked again);
 ;;;; │       SKIP-VALUE    remove KEY from the session's data.
+;;;; │     USE-VALUE taken from the debugger (INVOKE-RESTART-INTERACTIVELY)
+;;;; │     reads V as one line of JSON text from *QUERY-IO*, through
+;;;; │     json-protocol, loaded as a stored value is (json.lisp, Loading).
+;;;; │     The Lisp reader never runs: nothing is interned or evaluated. Text
+;;;; │     that is not JSON signals STACK-JSON:JSON-ERROR.
 ;;;; │     KEY is the top-level data key; VALUE the offending object itself
 ;;;; │     (the innermost one: a symbol inside a list inside a table, a
 ;;;; │     non-string hash-table key, the first array or object past
@@ -34,10 +39,17 @@
 ;;;;
 ;;;; Reports never contain a session id (package.lisp, Secrets). The report
 ;;;; of SESSION-STORE-ERROR names the operation and the message, not the
-;;;; cause's report (a cache error's report prints its key, which holds the
-;;;; id); the cause stays available through its reader. The report of
-;;;; SESSION-VALUE-ERROR names the key and the type of the value, not the
-;;;; value.
+;;;; cause's report; the cause stays available through its reader. The
+;;;; report of SESSION-VALUE-ERROR names the key and the type of the value,
+;;;; not the value.
+;;;;
+;;;; The cause is not safe to log. CAUSE is the store's own condition,
+;;;; unchanged (its type and its restarts are the caller's to use), so its
+;;;; slots and its report are the store's: a STACK-CACHE:CACHE-ERROR holds
+;;;; the cache key (the prefix followed by the session id) and its report
+;;;; prints it; a json-protocol error may quote the record text, which holds
+;;;; the id. Log the store error itself (~A, ~S, DESCRIBE: no id), and of
+;;;; the cause at most its type, (TYPE-OF CAUSE), never its report.
 ;;;;
 ;;;; Restart functions, CLHS style (as USE-VALUE and CONTINUE): invoke the
 ;;;; restart of that name associated with CONDITION (or the most recent one)
@@ -77,8 +89,9 @@ SKIP-VALUE (see the file header)."))
                      (or (session-store-error-operation c) "operation")
                      (session-error-message c))))
   (:documentation "A session store operation (:LOAD, :SAVE, :DELETE) failed.
-CAUSE is the underlying condition or NIL. BEGIN-SESSION and FINISH-SESSION
-offer RETRY and CONTINUE."))
+CAUSE is the underlying condition or NIL; its report may hold the session id
+(a cache error prints its key): log (TYPE-OF CAUSE), not the cause. BEGIN-SESSION
+and FINISH-SESSION offer RETRY and CONTINUE."))
 
 (define-condition session-write-error (session-error)
   ((session :initarg :session :initform nil :reader session-write-error-session))

@@ -101,6 +101,24 @@ condition type and a function) bound around FINISH-SESSION."
         (ok (equal (browser-sid b) (cookie-id response)))
         (ok (eql 3 (gethash "k" (stored-data (browser-sid b)))) "RETRY saved it")))))
 
+(deftest save-failure-restores-last-seen
+  ;; A refresh-only write (no change, LAST-SEEN stale) whose save escapes:
+  ;; LAST-SEEN is put back, so a second FINISH-SESSION still refreshes.
+  (with-world ()
+    (let ((b (returning-browser)))
+      (multiple-value-bind (s env) (begin-session *manager* (env-of b))
+        (let ((seen (session-last-seen s)))
+          (ok (< seen *now*) "the loaded LAST-SEEN is stale")
+          (fail-next *cache* :put)
+          (ok (capture (session-store-error)
+                (finish-session *manager* s env (ok-response))))
+          (ok (= seen (session-last-seen s)) "LAST-SEEN is restored")
+          (ok (not (session-committed-p s)) "not committed")
+          (let ((response (finish-session *manager* s env (ok-response))))
+            (ok (equal (browser-sid b) (cookie-id response))
+                "the second call refreshes, as the first decided")
+            (ok (= *now* (session-last-seen s)))))))))
+
 (deftest save-failure-continue-still-sends-the-cookie
   (with-world ()
     (fail-next *cache* :put)

@@ -45,6 +45,22 @@
     (ok (search "cache failed" report))
     (ok (no-id-in report id) "the cache key (and so the id) is not in the report")))
 
+(deftest store-error-printed-forms-hold-no-id
+  ;; The printed forms of the store error itself, a real cache failure as
+  ;; its cause. The cause's own report is not covered: it may print the
+  ;; cache key (conditions.lisp header).
+  (let* ((id (generate-session-id))
+         (cache (make-test-cache))
+         (store (make-cache-session-store cache)))
+    (fail-next cache :get)
+    (let ((c (capture (session-store-error) (session-store-load store id))))
+      (ok (typep c 'session-store-error))
+      (ok (no-id-in (princ-to-string c) id) "~A")
+      (ok (no-id-in (prin1-to-string c) id) "~S")
+      (ok (no-id-in (with-output-to-string (s) (describe c s)) id) "DESCRIBE")
+      (ok (no-id-in (prin1-to-string (session-store-error-cause c)) id)
+          "the cause under ~S"))))
+
 (deftest write-error-report-says-ended-or-committed
   (let ((ended (make-session :id "x" :created-at 0 :last-seen 0))
         (committed (make-session :id "y" :created-at 0 :last-seen 0)))

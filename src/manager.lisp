@@ -104,6 +104,11 @@
 ;;;;      (CONTINUE: not saved; the cookie is still sent and the next request
 ;;;;      starts afresh). Set-Cookie = (FORMAT-SESSION-COOKIE policy env
 ;;;;      (SESSION-ID session) ttl).
+;;;;      When the save does not complete (a condition unwinds out of it: a
+;;;;      SESSION-STORE-ERROR the caller does not handle), LAST-SEEN gets its
+;;;;      old value back. The session is not committed, so the caller may call
+;;;;      FINISH-SESSION again, and that call decides the refresh rule (step
+;;;;      4) as the first did.
 ;;;;   6. SESSION-COMMITTED-P becomes T.
 ;;;;   7. With a Set-Cookie, the result is a fresh list: status, then a fresh
 ;;;;      copy of the app's headers plist followed by :SET-COOKIE <value>, then
