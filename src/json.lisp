@@ -19,7 +19,10 @@
 ;;;; object). Nothing else is JSON data: other symbols (keywords other than
 ;;;; :NULL included), characters, ratios, complexes, NaN and infinite floats,
 ;;;; structures, standard objects, functions, pathnames, dotted and circular
-;;;; lists, hash-tables with a key that is not a string.
+;;;; lists, hash-tables with a key that is not a string, and an EQ or EQL
+;;;; hash-table with two STRING= keys (two distinct strings naming one
+;;;; member: no deterministic JSON form; the offending object is one of the
+;;;; two keys).
 ;;;; Depth: an array or an object is one level. A value may nest at most
 ;;;; +MAX-VALUE-DEPTH+ (64) levels; an array or object at level 65 is not
 ;;;; JSON data (it is the offending object), so a table that contains itself
@@ -228,6 +231,18 @@ one is NIL) and objects as fresh EQUAL hash-tables, recursively."
                            value)
                   table))
     (t value)))
+
+(defun %read-replacement ()
+  "Interactive arguments of a USE-VALUE restart: one line typed by the person
+at the debugger, read from *QUERY-IO* as JSON text by json-protocol and loaded
+as a stored value is. Never the Lisp reader: nothing is interned or
+evaluated. Text that is not JSON signals STACK-JSON:JSON-ERROR."
+  (format *query-io* "~&Value to use instead (JSON text, one line): ")
+  (force-output *query-io*)
+  (list (%loaded-value
+         (stack-json:decode (read-line *query-io*)
+                            :max-depth +max-value-depth+
+                            :max-string-length nil))))
 
 (defun decode-session-record (text)
   "The SESSION stored as TEXT. Signals SESSION-STORE-ERROR (:LOAD) for anything

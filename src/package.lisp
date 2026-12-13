@@ -36,8 +36,11 @@
 ;;;; functions implement, and the Rove suite in tests/ is the spec.
 ;;;;
 ;;;; Secrets. A session id is a bearer credential. No report, message,
-;;;; PRINT-OBJECT output or condition slot of this library contains one; it
-;;;; travels only in the Set-Cookie header and in the store key.
+;;;; PRINT-OBJECT output or condition slot of this library's own contains
+;;;; one; it travels only in the Set-Cookie header and in the store key.
+;;;; One exception: SESSION-STORE-ERROR-CAUSE is the store's own condition,
+;;;; and a cache error's key slot and report hold the store key. Never log
+;;;; a cause's report (conditions.lisp).
 
 (defpackage #:session-protocol
   (:use #:cl)

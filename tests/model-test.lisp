@@ -7,6 +7,66 @@
   (make-session :id (make-string 43 :initial-element #\A)
                 :created-at +t0+ :last-seen +t0+))
 
+(defun call-with-typed-replacement (input thunk)
+  "Run THUNK with *QUERY-IO* reading INPUT; at the first SESSION-VALUE-ERROR
+invoke USE-VALUE interactively, as a person at the debugger would."
+  (let ((*query-io* (make-two-way-stream (make-string-input-stream input)
+                                         (make-broadcast-stream))))
+    (handler-bind ((session-value-error
+                     (lambda (c)
+                       (invoke-restart-interactively
+                        (find-restart 'use-value c)))))
+      (funcall thunk))))
+
+(deftest-parametrize use-value-interactive-reads-json-text
+    ((call)
+     :ids ("setf" "data-json")
+     ((lambda (s) (setf (session-value s "k") #\x)))
+     ((lambda (s) (setf (gethash "k" (session-data s)) #\x)
+        (session-data-json s))))
+  (let ((s (blank-session)))
+    (call-with-typed-replacement (format nil "{\"a\":[1,2],\"b\":null}~%")
+                                 (lambda () (funcall call s)))
+    (let ((v (session-value s "k")))
+      (ok (and (hash-table-p v) (eq 'equal (hash-table-test v)))
+          "an object loads as an EQUAL hash-table")
+      (ok (and (hash-table-p v) (equal '(1 2) (gethash "a" v)))
+          "an array loads as a list")
+      (ok (and (hash-table-p v) (eq :null (gethash "b" v)))
+          "null loads as :NULL"))))
+
+(deftest-parametrize use-value-interactive-never-runs-the-lisp-reader
+    ((input)
+     :ids ("symbol" "qualified" "read-eval")
+     ("zz-s0-typed-symbol")
+     ("cl-user::zz-s0-typed-symbol")
+     ("#.(intern \"ZZ-S0-TYPED-SYMBOL\" :cl-user)"))
+  (let ((s (blank-session)))
+    (ok (signals (call-with-typed-replacement
+                  (format nil "~a~%" input)
+                  (lambda () (setf (session-value s "k") #\x)))
+                 'stack-json:json-error)
+        "text that is not JSON is refused by the JSON reader")
+    (ok (null (find-all-symbols "ZZ-S0-TYPED-SYMBOL"))
+        "no symbol was interned")
+    (ok (null (nth-value 1 (session-value s "k"))) "nothing was stored")))
+
+(deftest eql-table-with-two-string=-keys-is-refused
+  (let* ((s (blank-session))
+         (table (make-hash-table :test 'eql))
+         (a (copy-seq "x"))
+         (b (copy-seq "x")))
+    (setf (gethash a table) 1
+          (gethash b table) 2)
+    (let ((c (capture (session-value-error) (setf (session-value s "k") table))))
+      (ok (typep c 'session-value-error) "no deterministic JSON form")
+      (ok (and c (member (session-value-error-value c) (list a b) :test #'eq))
+          "the offending object is one of the two keys"))
+    (let ((one (make-hash-table :test 'eql)))
+      (setf (gethash (copy-seq "x") one) 1)
+      (ok (eq one (setf (session-value s "k") one))
+          "one string key in an EQL table is JSON data"))))
+
 (deftest session-value-reads
   (let ((s (blank-session)))
     (ok (equal '(nil nil) (multiple-value-list (session-value s "missing"))))
