@@ -39,7 +39,8 @@
   :version "0.2.3"
   :depends-on ("session-protocol"
                "session-protocol/middleware"
-               (:version "rove" "0.11.1")
+               (:version "rove" "0.15.1")
+               (:version "rove-fixtures" "0.1.2")
                (:version "json-backend-jzon" "0.2.4")
                (:version "crypto-backend-ironclad" "0.2.2")
                (:version "middleware-timing" "0.1.0")
