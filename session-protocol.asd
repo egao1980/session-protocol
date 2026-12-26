@@ -1,5 +1,5 @@
 (defsystem "session-protocol"
-  :version "0.2.3"
+  :version "0.3.0"
   :description "Anonymous server-side sessions for Clack apps: a session model with JSON values, a store protocol over cache-protocol, ids from secrets-protocol, a cookie policy, and begin / finish phases for middleware"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -24,19 +24,21 @@
   :in-order-to ((test-op (test-op "session-protocol/tests"))))
 
 (defsystem "session-protocol/middleware"
-  :version "0.2.3"
-  :description "session-protocol as a middleware-protocol mixin: SESSION-HANDLER begins a session in PREPARE-REQUEST and commits it in FINISH-RESPONSE for Clack requests, streamed responses included"
+  :version "0.3.0"
+  :description "session-protocol as a middleware-protocol mixin: SESSION-HANDLER refuses requests from another origin, begins a session in PREPARE-REQUEST and commits it in FINISH-RESPONSE for Clack requests, streamed responses included"
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("session-protocol"
-               (:version "middleware-protocol" "0.3.0")
-               (:version "middleware-backend-clack" "0.1.0"))
+               (:version "middleware-protocol" "0.4.0")
+               (:version "middleware-backend-clack" "0.2.0")
+               ;; 0.3.0 (#9): SESSION-HANDLER is its mixin
+               (:version "middleware-cross-origin" "0.1.0"))
   :pathname "src"
   :components ((:file "middleware"))
   :in-order-to ((test-op (test-op "session-protocol/tests"))))
 
 (defsystem "session-protocol/tests"
-  :version "0.2.3"
+  :version "0.3.0"
   :depends-on ("session-protocol"
                "session-protocol/middleware"
                (:version "rove" "0.15.1")
@@ -65,7 +67,8 @@
                (:file "middleware-package")
                (:file "middleware-flow-test")
                (:file "middleware-streaming-test")
-               (:file "middleware-compose-test"))
+               (:file "middleware-compose-test")
+               (:file "middleware-origin-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)
                (error "tests failed for ~A" (component-name c)))))

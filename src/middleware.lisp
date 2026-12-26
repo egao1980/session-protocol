@@ -22,7 +22,15 @@
 ;;;;     (make-handler '(session-handler clack-handler)
 ;;;;                   :session-manager manager :app #'my-app)
 ;;;;   SESSION-HANDLER has no HANDLE method of its own (no :AROUND, no
-;;;;   :BEFORE / :AFTER): it works through the two hooks below only.
+;;;;   :BEFORE / :AFTER): it works through the two hooks below, and through the
+;;;;   :AROUND it inherits:
+;;;;   A request from another origin (0.3.0, #9). SESSION-HANDLER is a
+;;;;   MIDDLEWARE-CROSS-ORIGIN:CROSS-ORIGIN-HANDLER: a cross-origin POST, or a
+;;;;   Host that is not the server's, is a 403 before the session is begun. The
+;;;;   session cookie does not stop it: SameSite=Lax sends it from another port
+;;;;   of the same host. Options, readers and rules are that mixin's
+;;;;   (:CROSS-ORIGIN-TRUSTED-ORIGINS, :CROSS-ORIGIN-ALLOWED-HOSTS). An app
+;;;;   behind a proxy on the same machine lists its public name there.
 ;;;;
 ;;;; PREPARE-REQUEST on (SESSION-HANDLER CLACK-REQUEST) -> request
 ;;;;   1. (BEGIN-SESSION (SESSION-HANDLER-MANAGER handler)
@@ -113,6 +121,7 @@
 
 (defpackage #:session-protocol/middleware
   (:use #:cl #:session-protocol #:middleware-protocol #:middleware-backend-clack)
+  (:import-from #:middleware-cross-origin #:cross-origin-handler)
   (:nicknames #:stack-session-middleware)
   (:documentation "Sessions as a middleware-protocol mixin (slice S0b).
 
@@ -120,19 +129,21 @@ SESSION-HANDLER begins a session before the handler's primary method
 (PREPARE-REQUEST: BEGIN-SESSION on the Clack env, the session on the request
 as :SESSION and in the env) and commits it on the way out (FINISH-RESPONSE:
 FINISH-SESSION through MAP-RESPONSE, so a streamed response commits when the
-app calls its responder). REQUEST-SESSION reads it back from a request.")
+app calls its responder). REQUEST-SESSION reads it back from a request. A
+request from another origin is refused first (middleware-cross-origin).")
   (:export #:session-handler
            #:session-handler-manager
            #:request-session))
 
 (in-package #:session-protocol/middleware)
 
-(defclass session-handler (handler)
+(defclass session-handler (cross-origin-handler)
   ((%session-manager :initarg :session-manager
                      :initform (make-session-manager)
                      :accessor session-handler-manager))
-  (:documentation "Mixin that begins a session in PREPARE-REQUEST and commits it in
-FINISH-RESPONSE, for Clack requests (file header)."))
+  (:documentation "Mixin that refuses a request from another origin, begins a session in
+PREPARE-REQUEST and commits it in FINISH-RESPONSE, for Clack requests (file
+header)."))
 
 (defmethod initialize-instance :after ((handler session-handler) &key)
   (check-type (slot-value handler '%session-manager) session-manager))
