@@ -203,13 +203,10 @@ and (CONTINUE c) find them for the store's SESSION-STORE-ERROR."
 
 (defun %same-id-p (requested id)
   "True when ID, a loaded record's id, is REQUESTED (a valid id), compared
-with SECRETS-PROTOCOL:CONSTANT-TIME-EQUAL on the character codes. The decoder
-does not validate ID, so an id that is not one (a non-ASCII one cannot be
-coded as octets) is a mismatch."
+with SECRETS-PROTOCOL:CONSTANT-TIME-EQUAL. The decoder does not validate ID,
+so one that is no session id is a mismatch."
   (and (valid-session-id-p id)
-       (flet ((codes (string)
-                (map '(simple-array (unsigned-byte 8) (*)) #'char-code string)))
-         (stack-secrets:constant-time-equal (codes requested) (codes id)))))
+       (stack-secrets:constant-time-equal requested id)))
 
 ;;; The decisions. Each is a logic-protocol rule program over id-free facts
 ;;; (rule rules-and-logic); the executors (BEGIN-SESSION, %COMMIT) apply the

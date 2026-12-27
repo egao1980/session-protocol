@@ -64,6 +64,7 @@ cl-repo test --system session-protocol         # S0 and S0b
 
 ## Changes
 
+- 0.3.1: ids go to `secrets-protocol:constant-time-equal` as strings (#11). No API change.
 - 0.3.0: `session-handler` refuses cross-origin POSTs and, for a loopback peer, a Host that is not a loopback name (#9). Breaking for an app behind a local proxy: list its name in `:cross-origin-allowed-hosts`. The core system is unchanged.
 - 0.2.3: S0 follow-ups (#3). A debugger USE-VALUE reads one line of JSON text through json-protocol, never the Lisp reader. Headers: a store error's CAUSE is the store's own condition and its report may hold the id (log its type only); LAST-SEEN restored when a save escapes; two `string=` keys in an EQ/EQL table refused.
 - 0.2.2: the load verdict and the commit effects are logic-protocol rule programs (Datalog), checked against the 0.2.1 decisions over every input (#2). New deps: `logic-protocol` + `logic-backend-datalog` 0.5.0.
