@@ -1,10 +1,10 @@
 (defsystem "session-protocol"
-  :version "0.3.0"
+  :version "0.3.1"
   :description "Anonymous server-side sessions for Clack apps: a session model with JSON values, a store protocol over cache-protocol, ids from secrets-protocol, a cookie policy, and begin / finish phases for middleware"
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ((:version "cache-protocol" "0.2.0")
-               (:version "secrets-protocol" "0.1.3")
+               (:version "secrets-protocol" "0.5.0")
                (:version "json-protocol" "0.2.4")
                (:version "cl-cookie" "0.2.0")
                (:version "quri" "0.7.2")
@@ -24,7 +24,7 @@
   :in-order-to ((test-op (test-op "session-protocol/tests"))))
 
 (defsystem "session-protocol/middleware"
-  :version "0.3.0"
+  :version "0.3.1"
   :description "session-protocol as a middleware-protocol mixin: SESSION-HANDLER refuses requests from another origin, begins a session in PREPARE-REQUEST and commits it in FINISH-RESPONSE for Clack requests, streamed responses included"
   :author "Nikolai Matiushev"
   :license "MIT"
